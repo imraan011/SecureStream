@@ -1,7 +1,7 @@
 # SecureStream — Flow Diagrams
 
 Secure intelligent video infrastructure: **upload → transcode → protect → deliver → understand**.
-This README is the visual map of the project. Details live in `ARCHITECTURE.md` (schemas, APIs) and `BUILD_PLAN.md` (6-week plan).
+This README is the visual map of the project.
 
 > Diagrams are written in Mermaid. They render automatically on GitHub, and in VS Code with a Mermaid preview extension.
 
