@@ -4,9 +4,7 @@
 > Upload a big premium video once → process it → protect it → stream it adaptively → search inside it with AI.
 >
 > **Rule of this project:** 100% free to build and run on your laptop, as simple as possible, but every feature from the slide is really implemented.
-> Project name `securestream` is a placeholder. Rename freely.
-
-Companion file: `BUILD_PLAN.md` (6 weeks, day by day, with links).
+> Project name `securestream` Rename freely.
 
 ---
 
@@ -805,4 +803,4 @@ Benchmarks to record in README:
 
 ## 16. Non-goals (to keep scope honest)
 
-DASH, DRM (Widevine/FairPlay), live streaming, CDN deployment, payments, multi-tenant organisations, thumbnails sprite sheets (a single poster frame via `ffmpeg -ss 5 -frames:v 1` is enough), microservices. Mention these as "future work" in the README.
+DASH, DRM (Widevine/FairPlay), live streaming, CDN deployment, payments, multi-tenant organisations, thumbnails sprite sheets (a single poster frame via `ffmpeg -ss 5 -frames:v 1` is enough), microservices.These are considered "future work".

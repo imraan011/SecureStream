@@ -568,7 +568,7 @@ cd client && npm run dev        # UI on :5173 (proxies /api to :4000)
 
 Requirements: Node 20.19+, Docker, FFmpeg + ffprobe on PATH. Copy `.env.example` to `.env` and fill secrets.
 
-### Honest limits (keep these in the final README)
+### Honest limits 
 
 - AES-128 HLS with tokenised key delivery. This is **not** hardware DRM (Widevine / FairPlay).
 - The watermark is a client-side overlay: a deterrent and a way to trace leaks, not a burned-in per-viewer encode.
