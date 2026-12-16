@@ -1,1 +1,8 @@
 BUILD_PLAN.md
+node_modules/
+.env
+dist/
+data/
+*.log
+test-videos/
+output/
