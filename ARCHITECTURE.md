@@ -4,7 +4,9 @@
 > Upload a big premium video once → process it → protect it → stream it adaptively → search inside it with AI.
 >
 > **Rule of this project:** 100% free to build and run on your laptop, as simple as possible, but every feature from the slide is really implemented.
-> Project name `securestream` Rename freely.
+> Project name `securestream` is a placeholder. Rename freely.
+
+Companion file: `BUILD_PLAN.md` (6 weeks, day by day, with links).
 
 ---
 
@@ -35,8 +37,8 @@
 
 | Layer | Choice | Why | Cost |
 |---|---|---|---|
-| Frontend | React + Vite + TypeScript + Tailwind, `hls.js`, `tus-js-client` | Simple, huge docs. UI is kept tiny (5 pages) | Free |
-| Backend | Node.js 20+ + Express + TypeScript | You are comfortable with backend | Free |
+| Frontend | React + Vite + JavaScript (JSX) + Tailwind, `hls.js`, `tus-js-client` | Simple, huge docs. UI is kept tiny (5 pages) | Free |
+| Backend | Node.js 20+ + Express 4 + JavaScript (ES modules) | You are comfortable with backend | Free |
 | DB | MongoDB (Docker, or Atlas M0 free cluster) | Matches your skills, flexible docs | Free |
 | Queue | Redis (Docker) + BullMQ | Industry-standard Node queue | Free |
 | Video | FFmpeg + ffprobe (installed locally) | The standard tool | Free |
@@ -127,55 +129,135 @@ sequenceDiagram
 
 ```
 securestream/
-├─ docker-compose.yml          # mongo + redis only
+├─ docker-compose.yml              # mongo + redis only
 ├─ .env.example
-├─ README.md                   # run steps + demo gif + resume bullets (written in week 6)
+├─ README.md                       # flow diagrams, run steps, demo gif, resume bullets
 ├─ server/
-│  ├─ package.json
-│  ├─ tsconfig.json
+│  ├─ package.json                 # "type": "module", scripts: dev, worker
+│  ├─ server.js                    # ENTRY: load config, connect Mongo, start session sweeper, app.listen
+│  ├─ worker.js                    # ENTRY: connect Mongo, start BullMQ workers (run several copies to scale)
 │  └─ src/
-│     ├─ index.ts              # Express app + tus mount + routes
-│     ├─ worker.ts             # starts BullMQ workers (run several copies to scale)
-│     ├─ config.ts             # env parsing + data folder paths
-│     ├─ models.ts             # ALL mongoose schemas in one file
-│     ├─ queues.ts             # queue names, FlowProducer, enqueue helpers
-│     ├─ middleware.ts         # requireAuth, requireAdmin, requirePlaybackToken, rateLimit, errorHandler
+│     ├─ app.js                    # Express app only: tus mount, json, cookies, routes, errorHandler (never calls listen)
+│     ├─ config/
+│     │  └─ index.js               # loads root .env, env parsing, absolute data folder paths
+│     ├─ db/
+│     │  ├─ mongo.js               # mongoose connect
+│     │  └─ redis.js               # ioredis connections (API + BullMQ)
+│     ├─ models/                   # one mongoose schema per file
+│     │  ├─ User.js
+│     │  ├─ Video.js
+│     │  ├─ Transcript.js
+│     │  ├─ Chunk.js
+│     │  ├─ PlaybackSession.js
+│     │  ├─ WatchProgress.js
+│     │  ├─ PlaybackEvent.js
+│     │  └─ SecurityFlag.js
+│     ├─ middleware/
+│     │  ├─ auth.js                # requireAuth, requireAdmin
+│     │  ├─ playbackToken.js       # requirePlaybackToken
+│     │  ├─ rateLimit.js           # Redis counter limiter
+│     │  └─ error.js               # asyncHandler, errorHandler, zod validate helper
 │     ├─ routes/
-│     │  ├─ auth.ts
-│     │  ├─ videos.ts          # CRUD + status + reprocess
-│     │  ├─ playback.ts        # sessions, token, heartbeat, events, progress
-│     │  ├─ stream.ts          # m3u8 / ts / key / vtt (token guarded)
-│     │  ├─ ai.ts              # transcript, chapters, search, ask
-│     │  └─ admin.ts           # analytics, flags, queue stats, security summary
+│     │  ├─ auth.js
+│     │  ├─ uploads.js             # tus server + hooks (onUploadCreate, onUploadFinish)
+│     │  ├─ videos.js              # CRUD + status + reprocess
+│     │  ├─ playback.js            # sessions, token, heartbeat, events, progress
+│     │  ├─ stream.js              # m3u8 / ts / key / vtt (token guarded)
+│     │  ├─ ai.js                  # transcript, chapters, search, ask
+│     │  └─ admin.js               # analytics, flags, queue stats, security summary
+│     ├─ queues/
+│     │  └─ index.js               # queue names, FlowProducer, enqueue helpers
+│     ├─ workers/
+│     │  ├─ video.worker.js        # probe, rendition, finalize handlers
+│     │  └─ ai.worker.js           # transcribe, embed, chapters handlers
 │     └─ services/
-│        ├─ ffmpeg.ts          # probe, ladder, encode one rendition, master playlist
-│        ├─ whisper.ts         # audio extract + transcribe + vtt + chunking
-│        ├─ embeddings.ts      # local embed + cosine search (+ RRF in stretch)
-│        ├─ llm.ts             # gemini | ollama switch, prompt helpers
-│        └─ security.ts        # token sign/verify, key encrypt/decrypt, session + flag rules
+│        ├─ ffmpeg.js              # probe, ladder, encode one rendition, master playlist
+│        ├─ whisper.js             # audio extract + transcribe + vtt + chunking
+│        ├─ embeddings.js          # local embed + cosine search (+ RRF in stretch)
+│        ├─ llm.js                 # gemini | ollama switch, prompt helpers
+│        └─ security.js            # token sign/verify, key encrypt/decrypt, session sweeper + flag rules
 ├─ client/
 │  ├─ package.json
-│  ├─ vite.config.ts           # proxies /api to :4000 (so everything is same-origin)
+│  ├─ index.html                   # Vite entry html
+│  ├─ vite.config.js               # proxies /api to :4000 (so everything is same-origin)
 │  └─ src/
-│     ├─ main.tsx
-│     ├─ App.tsx               # router + simple layout
-│     ├─ api.ts                # fetch wrapper
+│     ├─ main.jsx                  # ReactDOM render
+│     ├─ App.jsx                   # router + simple layout + tiny Toast
+│     ├─ lib/
+│     │  └─ api.js                 # fetch wrapper
 │     ├─ pages/
-│     │  ├─ Login.tsx
-│     │  ├─ Library.tsx        # video grid + status badges + global search
-│     │  ├─ Upload.tsx         # tus upload + progress + pipeline status
-│     │  ├─ Watch.tsx          # player + chapters + search/ask panel
-│     │  └─ Admin.tsx          # analytics, flags, queue stats
+│     │  ├─ Login.jsx
+│     │  ├─ Library.jsx            # video grid + status badges + global search
+│     │  ├─ Upload.jsx             # tus upload + progress + pipeline status
+│     │  ├─ Watch.jsx              # player + chapters + search/ask panel
+│     │  └─ Admin.jsx              # analytics, flags, queue stats
 │     └─ components/
-│        ├─ Player.tsx         # hls.js, heartbeat, events, subtitles
-│        ├─ Watermark.tsx      # moving overlay
-│        └─ SearchPanel.tsx    # semantic search + Q&A
-└─ data/                       # gitignored, created at runtime
-   ├─ uploads/                 # tus partial + finished files
-   └─ videos/<videoId>/        # source.mp4, audio.wav, master.m3u8, 720p/…, subtitles.vtt
+│        ├─ Player.jsx             # hls.js, heartbeat, events, subtitles
+│        ├─ Watermark.jsx          # moving overlay
+│        └─ SearchPanel.jsx        # semantic search + Q&A
+└─ data/                           # gitignored, created at runtime
+   ├─ uploads/                     # tus partial + finished files
+   └─ videos/<videoId>/            # source.mp4, audio.wav, master.m3u8, 720p/..., subtitles.vtt
 ```
 
-Rules that keep it simple: no `controllers/`, `utils/`, `types/` folders. One schema file. One service per external tool. No state library on the client (plain `useState` + `fetch`).
+**How the entry files work**
+
+- `server/server.js` is the only file that starts the HTTP server. `server/worker.js` is the only file that starts workers. Both just import from `src/`.
+- `src/app.js` builds and exports the Express app but never calls `listen`.
+- Plain JavaScript with ES modules: relative imports need the extension, for example `import User from './models/User.js'`.
+
+```js
+// server/server.js
+import { config } from './src/config/index.js';      // loads the root .env first
+import { connectMongo } from './src/db/mongo.js';
+import { startSessionSweeper } from './src/services/security.js';
+import app from './src/app.js';
+
+await connectMongo();
+startSessionSweeper();                                // setInterval that closes expired sessions
+app.listen(config.port, () => console.log(`API on :${config.port}`));
+```
+
+```js
+// server/src/app.js
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import { uploadsHandler } from './routes/uploads.js';
+import authRoutes from './routes/auth.js';
+// ...videos, playback, stream, ai, admin routes
+import { errorHandler } from './middleware/error.js';
+
+const app = express();
+
+// tus must come BEFORE express.json() so the body parser never touches upload chunks
+app.all('/api/uploads', uploadsHandler);
+app.all('/api/uploads/*', uploadsHandler);
+
+app.use(express.json());
+app.use(cookieParser());
+app.get('/api/health', /* mongo + redis ping + ffmpeg -version */);
+app.use('/api/auth', authRoutes);
+// app.use('/api/videos', videoRoutes) ... playback, stream, ai, admin
+app.use(errorHandler);
+
+export default app;
+```
+
+```js
+// server/worker.js
+import { config } from './src/config/index.js';
+import { connectMongo } from './src/db/mongo.js';
+import { startVideoWorker } from './src/workers/video.worker.js';
+import { startAiWorker } from './src/workers/ai.worker.js';
+
+await connectMongo();
+startVideoWorker();
+startAiWorker();
+```
+
+Use `express@4` (the `'/api/uploads/*'` wildcard is Express 4 syntax; Express 5 changed it).
+
+Rules that keep it simple: no `controllers/` or `utils/` folders. One mongoose schema per file. One service per external tool. No state library on the client (plain `useState` + `fetch`).
 
 ---
 
@@ -216,9 +298,27 @@ draft ──► uploading ──► uploaded ──► processing ──► read
 
 ---
 
-## 6. MongoDB schemas (Mongoose, TypeScript)
+## 6. MongoDB schemas (Mongoose, JavaScript)
 
-All in `server/src/models.ts`.
+One file per model in `server/src/models/` (`User.js`, `Video.js`, ...). The blocks below use a type-style notation only to describe the **shape** of each document. In code you write normal Mongoose schemas, for example:
+
+```js
+// server/src/models/User.js
+import mongoose from 'mongoose';
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    email: { type: String, required: true, unique: true, lowercase: true },
+    passwordHash: { type: String, required: true },
+    role: { type: String, enum: ['admin', 'viewer'], default: 'viewer' },
+    maxDevices: { type: Number, default: 2 },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+export default mongoose.model('User', userSchema);
+```
 
 ```ts
 // ---------- users ----------
@@ -427,7 +527,7 @@ First registered user becomes `admin` (simple bootstrap), the rest are `viewer`.
 | `DELETE /api/videos/:id` | admin | — | `204`, deletes DB docs + `data/videos/<id>` | `404` |
 | `POST /api/videos/:id/reprocess` | admin | `{from?: 'probe'|'transcribe'}` | `202 {status:'processing'}` | `409 ALREADY_PROCESSING` |
 
-**tus hooks (server side, in `index.ts`)**
+**tus hooks (server side, in `src/routes/uploads.js`)**
 - `onUploadCreate`: verify cookie JWT is admin, `videoId` metadata exists and belongs to user, file size under `MAX_UPLOAD_GB`. Set `video.status='uploading'`, save `source.tusId`.
 - `onUploadFinish`: move file to `data/videos/<id>/source.<ext>`, set `video.status='uploaded'`, enqueue `probe` job on `video` queue.
 
@@ -627,7 +727,7 @@ The source file is kept (needed for `reprocess`). Delete it only if the admin ch
 
 ## 10. AI design
 
-### 10.1 Transcription (`services/whisper.ts`)
+### 10.1 Transcription (`services/whisper.js`)
 - `nodejs-whisper`, model `base.en` (or `small` for better accuracy; `tiny.en` for fast dev). It runs on CPU, so develop on 5-10 minute videos and only test long videos once.
 - Output: segments `{start,end,text}` + `.vtt`. Save as `Transcript`.
 - Language: English first. Later set `language:'auto'`.
@@ -636,7 +736,7 @@ The source file is kept (needed for `reprocess`). Delete it only if the admin ch
 - Walk segments, group until ~30 seconds / ~120 words, with ~5s overlap into the next chunk.
 - Each chunk keeps `startSec`, `endSec` (used for "jump to timestamp").
 
-### 10.3 Embeddings (`services/embeddings.ts`)
+### 10.3 Embeddings (`services/embeddings.js`)
 - `pipeline('feature-extraction','Xenova/all-MiniLM-L6-v2')` from `@huggingface/transformers`, options `{pooling:'mean', normalize:true}` → 384 numbers per chunk.
 - Normalised vectors → cosine similarity = dot product. Load once at worker start (first load downloads the model).
 - Search: embed the query → load all chunks of the video (a 1h lecture is about 120-250 chunks) → compute dot products in Node → top K. For cross-library search, limit to accessible `videoId`s. This is simple and fast enough up to tens of thousands of chunks. Upgrade path (not needed now): Atlas Vector Search index (`$vectorSearch`).
@@ -675,7 +775,7 @@ Rules (run on session end + by a cron-like call every 10 minutes in the API proc
 
 The admin button calls the LLM with the raw flag JSON for the last 7 days and returns a short paragraph with who, what, and what to check. Rules decide, the LLM only explains.
 
-### 10.7 LLM provider switch (`services/llm.ts`)
+### 10.7 LLM provider switch (`services/llm.js`)
 `LLM_PROVIDER=gemini|ollama`. One function: `generate(prompt, {json?: boolean}) → string`. Free-tier limits and model names change, so set `GEMINI_MODEL` in `.env` from what AI Studio currently offers. Catch 429 and return a clear message instead of crashing the worker (retry with backoff in BullMQ).
 
 ---
@@ -697,7 +797,7 @@ The admin button calls the LLM with the raw flag JSON for the last 7 days and re
 ### Token details
 - Playback JWT, HS256, secret `PLAYBACK_SECRET` (different from the login secret).
 - Claims: `sub` (userId), `vid`, `sid`, `did` (deviceId), `iat`, `exp` = +300s.
-- Verification order in `requirePlaybackToken`: signature + exp → `vid` equals URL → `GET sess:{sid}` exists → (flag only) IP match.
+- Verification order in `requirePlaybackToken` (`src/middleware/playbackToken.js`): signature + exp → `vid` equals URL → `GET sess:{sid}` exists → (flag only) IP match.
 - Refresh: heartbeat response includes a new token when < 60s left; `hls.js` reads the latest token from a ref on every request via `xhrSetup`.
 
 ### Key protection
@@ -705,7 +805,7 @@ The admin button calls the LLM with the raw flag JSON for the last 7 days and re
 - Plain key exists only: (a) in a temp file during a rendition encode, deleted in `finally`; (b) in memory while serving `/key`.
 
 ### Watermark
-`Watermark.tsx` draws absolutely positioned text over the video (email + short session id, 40% opacity) and moves it to a new random position every ~20 seconds. Also re-renders if removed (a `MutationObserver` re-adds it). Keep it small; it is a deterrent.
+`Watermark.jsx` draws absolutely positioned text over the video (email + short session id, 40% opacity) and moves it to a new random position every ~20 seconds. Also re-renders if removed (a `MutationObserver` re-adds it). Keep it small; it is a deterrent.
 
 ### Device control
 - `deviceId` = random UUID in `localStorage`.
@@ -737,7 +837,7 @@ JWT_SECRET=change-me
 PLAYBACK_SECRET=change-me-too
 MASTER_KEY=<64 hex chars = 32 bytes>
 MAX_UPLOAD_GB=10
-DATA_DIR=./data
+DATA_DIR=./data                # relative to the repo root (config/index.js resolves it)
 WHISPER_MODEL=base.en
 LLM_PROVIDER=gemini            # or ollama
 GEMINI_API_KEY=
@@ -763,8 +863,8 @@ volumes:
 Run commands
 ```
 docker compose up -d
-cd server && npm run dev       # API on :4000
-cd server && npm run worker    # run in 2-3 terminals to demo scaling
+cd server && npm run dev       # API on :4000  (node --watch server.js)
+cd server && npm run worker    # run in 2-3 terminals to demo scaling  (node worker.js)
 cd client && npm run dev       # UI on :5173 (proxy /api → :4000)
 ```
 
@@ -803,4 +903,4 @@ Benchmarks to record in README:
 
 ## 16. Non-goals (to keep scope honest)
 
-DASH, DRM (Widevine/FairPlay), live streaming, CDN deployment, payments, multi-tenant organisations, thumbnails sprite sheets (a single poster frame via `ffmpeg -ss 5 -frames:v 1` is enough), microservices.These are considered "future work".
+DASH, DRM (Widevine/FairPlay), live streaming, CDN deployment, payments, multi-tenant organisations, thumbnails sprite sheets (a single poster frame via `ffmpeg -ss 5 -frames:v 1` is enough), microservices. Mention these as "future work" in the README.

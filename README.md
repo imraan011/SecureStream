@@ -1,7 +1,7 @@
 # SecureStream — Flow Diagrams
 
 Secure intelligent video infrastructure: **upload → transcode → protect → deliver → understand**.
-This README is the visual map of the project.
+This README is the visual map of the project. Details live in `ARCHITECTURE.md` (schemas, APIs) and `BUILD_PLAN.md` (6-week plan).
 
 > Diagrams are written in Mermaid. They render automatically on GitHub, and in VS Code with a Mermaid preview extension.
 
@@ -532,28 +532,78 @@ Redis (not in Mongo): `sess:{sid}` (45s TTL), `user:{uid}:sess`, `segcount:{sid}
 
 ```
 securestream/
-├─ docker-compose.yml          # mongo + redis only
+├─ docker-compose.yml              # mongo + redis only
 ├─ .env.example
-├─ README.md                   # this file
+├─ README.md                       # this file
 ├─ server/
+│  ├─ package.json                 # "type": "module", scripts: dev, worker
+│  ├─ server.js                    # ENTRY: load config, connect Mongo, start session sweeper, app.listen
+│  ├─ worker.js                    # ENTRY: connect Mongo, start BullMQ workers (run several copies to scale)
 │  └─ src/
-│     ├─ index.ts              # Express app + tus mount
-│     ├─ worker.ts             # BullMQ workers, run N copies
-│     ├─ config.ts
-│     ├─ models.ts             # all mongoose schemas
-│     ├─ queues.ts
-│     ├─ middleware.ts
-│     ├─ routes/   auth.ts  videos.ts  playback.ts  stream.ts  ai.ts  admin.ts
-│     └─ services/ ffmpeg.ts  whisper.ts  embeddings.ts  llm.ts  security.ts
+│     ├─ app.js                    # Express app only: tus mount, json, cookies, routes, errorHandler (never calls listen)
+│     ├─ config/
+│     │  └─ index.js               # loads root .env, env parsing, absolute data folder paths
+│     ├─ db/
+│     │  ├─ mongo.js               # mongoose connect
+│     │  └─ redis.js               # ioredis connections (API + BullMQ)
+│     ├─ models/                   # one mongoose schema per file
+│     │  ├─ User.js
+│     │  ├─ Video.js
+│     │  ├─ Transcript.js
+│     │  ├─ Chunk.js
+│     │  ├─ PlaybackSession.js
+│     │  ├─ WatchProgress.js
+│     │  ├─ PlaybackEvent.js
+│     │  └─ SecurityFlag.js
+│     ├─ middleware/
+│     │  ├─ auth.js                # requireAuth, requireAdmin
+│     │  ├─ playbackToken.js       # requirePlaybackToken
+│     │  ├─ rateLimit.js           # Redis counter limiter
+│     │  └─ error.js               # asyncHandler, errorHandler, zod validate helper
+│     ├─ routes/
+│     │  ├─ auth.js
+│     │  ├─ uploads.js             # tus server + hooks (onUploadCreate, onUploadFinish)
+│     │  ├─ videos.js              # CRUD + status + reprocess
+│     │  ├─ playback.js            # sessions, token, heartbeat, events, progress
+│     │  ├─ stream.js              # m3u8 / ts / key / vtt (token guarded)
+│     │  ├─ ai.js                  # transcript, chapters, search, ask
+│     │  └─ admin.js               # analytics, flags, queue stats, security summary
+│     ├─ queues/
+│     │  └─ index.js               # queue names, FlowProducer, enqueue helpers
+│     ├─ workers/
+│     │  ├─ video.worker.js        # probe, rendition, finalize handlers
+│     │  └─ ai.worker.js           # transcribe, embed, chapters handlers
+│     └─ services/
+│        ├─ ffmpeg.js              # probe, ladder, encode one rendition, master playlist
+│        ├─ whisper.js             # audio extract + transcribe + vtt + chunking
+│        ├─ embeddings.js          # local embed + cosine search (+ RRF in stretch)
+│        ├─ llm.js                 # gemini | ollama switch, prompt helpers
+│        └─ security.js            # token sign/verify, key encrypt/decrypt, session sweeper + flag rules
 ├─ client/
+│  ├─ package.json
+│  ├─ index.html                   # Vite entry html
+│  ├─ vite.config.js               # proxies /api to :4000 (so everything is same-origin)
 │  └─ src/
-│     ├─ main.tsx  App.tsx  api.ts
-│     ├─ pages/       Login.tsx  Library.tsx  Upload.tsx  Watch.tsx  Admin.tsx
-│     └─ components/  Player.tsx  Watermark.tsx  SearchPanel.tsx
-└─ data/                       # gitignored
-   ├─ uploads/
-   └─ videos/<videoId>/        # source, audio.wav, master.m3u8, 360p/ 480p/ 720p/, subtitles.vtt
+│     ├─ main.jsx                  # ReactDOM render
+│     ├─ App.jsx                   # router + simple layout + tiny Toast
+│     ├─ lib/
+│     │  └─ api.js                 # fetch wrapper
+│     ├─ pages/
+│     │  ├─ Login.jsx
+│     │  ├─ Library.jsx            # video grid + status badges + global search
+│     │  ├─ Upload.jsx             # tus upload + progress + pipeline status
+│     │  ├─ Watch.jsx              # player + chapters + search/ask panel
+│     │  └─ Admin.jsx              # analytics, flags, queue stats
+│     └─ components/
+│        ├─ Player.jsx             # hls.js, heartbeat, events, subtitles
+│        ├─ Watermark.jsx          # moving overlay
+│        └─ SearchPanel.jsx        # semantic search + Q&A
+└─ data/                           # gitignored, created at runtime
+   ├─ uploads/                     # tus partial + finished files
+   └─ videos/<videoId>/            # source.mp4, audio.wav, master.m3u8, 720p/..., subtitles.vtt
 ```
+
+Plain JavaScript (ES modules). `server.js` and `worker.js` are the only entry files, everything else lives in `src/`.
 
 ---
 
@@ -568,7 +618,7 @@ cd client && npm run dev        # UI on :5173 (proxies /api to :4000)
 
 Requirements: Node 20.19+, Docker, FFmpeg + ffprobe on PATH. Copy `.env.example` to `.env` and fill secrets.
 
-### Honest limits 
+### Honest limits (keep these in the final README)
 
 - AES-128 HLS with tokenised key delivery. This is **not** hardware DRM (Widevine / FairPlay).
 - The watermark is a client-side overlay: a deterrent and a way to trace leaks, not a burned-in per-viewer encode.
