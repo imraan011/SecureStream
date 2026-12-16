@@ -1,7 +1,7 @@
 import "dotenv/config";
 import connectMongoDB from "./src/db/mongo.js";
 import { config } from "./src/config/index.js";
-import { app } from "./src/app.js";
+import app from "./src/app.js";
 
 const startServer = async () => {
     try {

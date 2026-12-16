@@ -1,5 +1,5 @@
 import Redis from "ioredis";
-import "dotenv/config";
+import { config } from "../config/index.js";
 
 const redis = new Redis(config.redisUrl);
 

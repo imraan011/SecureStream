@@ -1,10 +1,17 @@
 {
     "dependencies": {
+        "@tus/file-store": "^2.1.2",
+        "@tus/server": "^2.4.7",
+        "bcryptjs": "^3.0.3",
+        "bullmq": "^6.7.15",
+        "cookie-parser": "^1.4.7",
+        "cors": "^2.8.6",
         "dotenv": "^18.0.10",
-        "express": "^5.3.0",
+        "express": "^4.22.3",
         "ioredis": "^6.2.0",
         "jsonwebtoken": "^9.0.3",
-        "mongoose": "^9.13.6"
+        "mongoose": "^9.13.6",
+        "zod": "^4.6.7"
     },
     "name": "server",
     "version": "1.0.0",
@@ -12,8 +19,9 @@
     "main": "server.js",
     "scripts": {
         "test": "echo \"Error: no test specified\" && exit 1",
-        "dev": "npx nodemon server.js",
-        "start": "node server.js"
+        "dev": "node --watch server.js",
+        "start": "node server.js",
+        "worker": "node --watch worker.js"
     },
     "keywords": [],
     "type": "module"
