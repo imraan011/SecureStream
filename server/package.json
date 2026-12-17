@@ -2,6 +2,7 @@
     "dependencies": {
         "@tus/file-store": "^2.1.2",
         "@tus/server": "^2.4.7",
+        "bcrypt": "^6.0.0",
         "bcryptjs": "^3.0.3",
         "bullmq": "^6.7.15",
         "cookie-parser": "^1.4.7",
