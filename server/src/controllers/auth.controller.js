@@ -1,9 +1,10 @@
 import bcrypt from "bcrypt";
 import User from "../models/user.model.js";
+import jwt from 'jsonwebtoken'
 
 export async function registerController(req, res) {
     try {
-        const { username, email, password } = req.body;
+        const { name, email, password } = req.body;
 
         const existingUser = await User.findOne({ email });
 
@@ -17,10 +18,10 @@ export async function registerController(req, res) {
         const userCount = await User.countDocuments();
 
         const user = new User({
-            username,
+            name,
             email,
-            password: passwordHash,
-            role: userCount === 0 ? "admin" : "user",
+            passwordHash,
+            role: userCount === 0 ? "admin" : "viewer", // First user is admin, others are viewers
         });
 
         await user.save();
@@ -86,7 +87,11 @@ export async function loginController(req, res) {
 }
 export async function logoutController(req, res) {
     try {
-        res.clearCookie("token");
+        res.clearCookie("token", {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/",
+        });
 
         return res.status(200).json({
             message: "Logout successful",
