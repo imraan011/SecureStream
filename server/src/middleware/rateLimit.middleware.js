@@ -1,7 +1,7 @@
 import redis from "../db/redis.js";
 
 const MAX_LOGIN_ATTEMPTS = 5;
-const WINDOW_SECONDS = 15 * 60;
+const WINDOW_SECONDS = 60;
 
 function getLoginKey(req) {
     const ip = req.ip || req.socket?.remoteAddress || "unknown";
